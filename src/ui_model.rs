@@ -2,10 +2,10 @@
 //!
 //! Lógica pura (sin Win32) para que la paleta, la validación del
 //! asistente y la organización del menú se puedan probar con
-//! `cargo test` en cualquier sistema. La definición completa vive
-//! en `docs/02-diseno.md`; si cambia un color, cambia en ambos.
+//! `cargo test` en cualquier sistema. Aquí vive la paleta crema /
+/// mezclilla / ámbar del programa.
 
-/// Color RGB de la paleta (ver docs/02-diseno.md).
+/// Color RGB de la paleta.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rgb(pub u8, pub u8, pub u8);
 

@@ -32,6 +32,12 @@ plantilla-base.png
 *.pem
 *.key
 
+# Documentos internos de creación: son solo guía nuestra, no van al
+# repo público. La guía pública sí va: docs/guia.md y docs/capturas/
+/docs/0[1-7]-*.md
+/docs/AGENTS.md
+/docs/README.md
+
 # Editores y sistema
 .vscode/
 .idea/

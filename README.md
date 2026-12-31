@@ -118,8 +118,8 @@ cargo build --release --target x86_64-pc-windows-msvc
 ```
 
 En Linux se puede cruzar con `cargo xwin build --release --target
-x86_64-pc-windows-msvc`. Los documentos del proyecto (producto, diseño,
-arquitectura, seguridad, pruebas) viven en [`docs/`](docs/).
+x86_64-pc-windows-msvc`. La guía de uso con capturas vive en
+[`docs/guia.md`](docs/guia.md).
 
 ## Licencia
 
