@@ -1,9 +1,7 @@
 # Guía de Virtual Pet - By Rayas
 
-<!-- Capturas de la v1.1.0. Pendiente recapturar con la v1.1.2
-     (pasos 1 y 2 de una línea, botones visibles en 4 y 5) en un
-     entorno con Wine o en Windows real; Leoneel ya validó la
-     v1.1.2 el 2026-12-30. -->
+<!-- Capturas recapturadas con la v1.1.2 en Wine el 2026-12-30,
+     ya validada por Leoneel en su Windows real. -->
 
 Guía paso a paso para crear tu mascota de escritorio en Windows. Sin mascota
 por defecto: la creas tú, en tu máquina. La versión para mostrar y compartir
