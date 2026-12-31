@@ -346,6 +346,39 @@ extern "system" {
     fn GlobalLock(mem: isize) -> *mut core::ffi::c_void;
     fn GlobalUnlock(mem: isize) -> BOOL;
     fn GlobalFree(mem: isize) -> isize;
+    fn CloseHandle(handle: isize) -> BOOL;
+}
+#[link(name = "wininet")]
+extern "system" {
+    fn InternetOpenW(
+        agent: *const u16,
+        access_type: u32,
+        proxy: *const u16,
+        bypass: *const u16,
+        flags: u32,
+    ) -> isize;
+    fn InternetOpenUrlW(
+        session: isize,
+        url: *const u16,
+        headers: *const u16,
+        headers_len: u32,
+        flags: u32,
+        context: usize,
+    ) -> isize;
+    fn HttpQueryInfoW(
+        request: isize,
+        info_level: u32,
+        buffer: *mut core::ffi::c_void,
+        len: *mut u32,
+        index: *mut u32,
+    ) -> BOOL;
+    fn InternetReadFile(
+        request: isize,
+        buffer: *mut core::ffi::c_void,
+        to_read: u32,
+        read: *mut u32,
+    ) -> BOOL;
+    fn InternetCloseHandle(handle: isize) -> BOOL;
 }
 #[link(name = "advapi32")]
 extern "system" {
@@ -501,6 +534,8 @@ const CMD_STRETCH_45: usize = 102;
 const CMD_STRETCH_60: usize = 103;
 const CMD_CALL: usize = 140; // llamar junto al cursor (como Ctrl+Alt+R)
 const CMD_HIDE: usize = 141; // esconder/mostrar (como Ctrl+Alt+H)
+const CMD_UPDATE_CHECK: usize = 142; // buscar/instalar actualización (v1.2.0)
+const CMD_UPDATE_AUTO: usize = 143; // revisión automática de actualizaciones
 const WM_COMMAND: u32 = 0x0111;
 const WM_CLOSE: u32 = 0x0010;
 const WM_SETFONT: u32 = 0x0030;
@@ -1859,6 +1894,8 @@ struct Config {
     speed_pct: i32,
     /// Estilos de temporada automáticos (v1.6), activados por defecto.
     seasonal: bool,
+    /// Revisión automática de actualizaciones (v1.2.0), activada por defecto.
+    auto_update: bool,
     pos_x: Option<f32>,
     pos_y: Option<f32>,
 }
@@ -2081,6 +2118,7 @@ fn load_config() -> Config {
         stretch_mins: 45,
         speed_pct: 100,
         seasonal: true,
+        auto_update: true,
         pos_x: None,
         pos_y: None,
     };
@@ -2119,6 +2157,7 @@ fn load_config() -> Config {
                         cfg.speed_pct = v.parse::<i32>().unwrap_or(100).clamp(40, 220)
                     }
                     ("seasonal", "0") => cfg.seasonal = false,
+                    ("auto_update", "0") => cfg.auto_update = false,
                     ("pos_x", v) => cfg.pos_x = v.parse().ok(),
                     ("pos_y", v) => cfg.pos_y = v.parse().ok(),
                     _ => {}
@@ -2132,7 +2171,7 @@ fn load_config() -> Config {
 fn save_config(cfg: &Config) {
     let _ = std::fs::create_dir_all(app_dir());
     let mut text = format!(
-        "size={}\nclick_through={}\ncustom={}\nmouse_mode={}\nidle_sleep_secs={}\nautostart={}\nphrases={}\nsounds={}\nwater_day={}\nwater_count={}\nstyle={}\nstats_day={}\nstats_secs={}\ngame_best={}\nperch_enabled={}\nanim_extra={}\ntype_write={}\nmouse_reactions={}\nstretch_mins={}\nspeed_pct={}\nseasonal={}\n",
+        "size={}\nclick_through={}\ncustom={}\nmouse_mode={}\nidle_sleep_secs={}\nautostart={}\nphrases={}\nsounds={}\nwater_day={}\nwater_count={}\nstyle={}\nstats_day={}\nstats_secs={}\ngame_best={}\nperch_enabled={}\nanim_extra={}\ntype_write={}\nmouse_reactions={}\nstretch_mins={}\nspeed_pct={}\nseasonal={}\nauto_update={}\n",
         cfg.size,
         cfg.click_through as u8,
         cfg.custom as u8,
@@ -2153,7 +2192,8 @@ fn save_config(cfg: &Config) {
         cfg.mouse_reactions as u8,
         cfg.stretch_mins,
         cfg.speed_pct,
-        cfg.seasonal as u8
+        cfg.seasonal as u8,
+        cfg.auto_update as u8
     );
     if let (Some(x), Some(y)) = (cfg.pos_x, cfg.pos_y) {
         text.push_str(&format!("pos_x={x:.0}\npos_y={y:.0}\n"));
@@ -2872,6 +2912,10 @@ struct App {
     profile: crate::prompt::Profile,
     /// Temáticas personalizadas del usuario.
     custom_themes: Vec<crate::seasonal::CustomTheme>,
+    /// Versión nueva detectada en GitHub Releases (v1.2.0).
+    update_available: Option<crate::update::ReleaseInfo>,
+    /// Revisión o descarga de actualización en curso.
+    update_busy: bool,
 }
 
 impl App {
@@ -5068,6 +5112,331 @@ impl App {
     }
 }
 
+// ------------------------------------------------ actualización (v1.2.0)
+// Decisión de Leoneel: actualización automática que solo baja y pone
+// lo necesario. Revisa GitHub Releases, avisa con globito y en el
+// menú, y al aceptar baja SOLO el zip oficial, verifica su SHA-256
+// publicado, extrae SOLO el .exe, reemplaza el propio ejecutable y
+// se reabre. La guía no viaja. Los datos en %APPDATA% no se tocan.
+// Sin telemetría: la petición no lleva datos del usuario, solo el
+// User-Agent con nombre/versión del programa. Interruptor en
+// Ajustes para apagar la revisión automática.
+const WM_UPDATE: u32 = WM_APP + 2;
+const UPDATE_API_URL: &str =
+    "https://api.github.com/repos/LeoneelSerna/virtual-pet-by-rayas/releases/latest";
+
+enum UpdateOutcome {
+    Checked(
+        Result<Option<crate::update::ReleaseInfo>, String>,
+        bool, // manual: el usuario lo pidió desde el menú
+    ),
+    Downloaded(Result<(crate::update::ReleaseInfo, Vec<u8>), String>),
+}
+
+static UPDATE_RESULT: std::sync::Mutex<Option<UpdateOutcome>> = std::sync::Mutex::new(None);
+
+fn post_update_outcome(hwnd: HWND, outcome: UpdateOutcome) {
+    if let Ok(mut slot) = UPDATE_RESULT.lock() {
+        *slot = Some(outcome);
+    }
+    unsafe { PostMessageW(hwnd, WM_UPDATE, 0, 0) };
+}
+
+/// GET por HTTPS con WinINet (el TLS y el proxy de Windows, sin
+/// dependencias de red propias). Solo https, sin caché y con
+/// límite de tamaño. Sigue las redirecciones de descarga de GitHub.
+fn https_get(url: &str, max_bytes: usize) -> Result<Vec<u8>, String> {
+    if !url.starts_with("https://") {
+        return Err("La dirección de actualización no es https.".to_string());
+    }
+    unsafe {
+        let agent = wide(&format!(
+            "VirtualPetByRayas/{}",
+            crate::update::CURRENT_VERSION
+        ));
+        // INTERNET_OPEN_TYPE_PRECONFIG = 0: proxy del sistema.
+        let session = InternetOpenW(agent.as_ptr(), 0, ptr::null(), ptr::null(), 0);
+        if session == 0 {
+            return Err(format!(
+                "No pude abrir la conexión de actualización (error {}).",
+                GetLastError()
+            ));
+        }
+        let result = (|| {
+            let url_w = wide(url);
+            let headers = wide("Accept: application/vnd.github+json\r\n");
+            // RELOAD | NO_CACHE_WRITE | PRAGMA_NOCACHE: nada de caché,
+            // la última release siempre fresca.
+            let flags: u32 = 0x8000_0000 | 0x0400_0000 | 0x0000_0100;
+            let request = InternetOpenUrlW(
+                session,
+                url_w.as_ptr(),
+                headers.as_ptr(),
+                (headers.len() - 1) as u32,
+                flags,
+                0,
+            );
+            if request == 0 {
+                return Err(format!(
+                    "No pude pedir la actualización a GitHub (error {}).",
+                    GetLastError()
+                ));
+            }
+            let result = (|| {
+                // HTTP_QUERY_STATUS_CODE | HTTP_QUERY_FLAG_NUMBER
+                let mut status: u32 = 0;
+                let mut status_len = 4u32;
+                HttpQueryInfoW(
+                    request,
+                    19 | 0x2000_0000,
+                    &mut status as *mut u32 as *mut core::ffi::c_void,
+                    &mut status_len,
+                    ptr::null_mut(),
+                );
+                if status != 200 {
+                    return Err(format!(
+                        "GitHub respondió {status} al revisar actualizaciones."
+                    ));
+                }
+                let mut body: Vec<u8> = Vec::new();
+                let mut buf = vec![0u8; 16 * 1024];
+                loop {
+                    let mut read: u32 = 0;
+                    if InternetReadFile(
+                        request,
+                        buf.as_mut_ptr() as *mut core::ffi::c_void,
+                        buf.len() as u32,
+                        &mut read,
+                    ) == 0
+                    {
+                        return Err(format!(
+                            "Se cortó la descarga de la actualización (error {}).",
+                            GetLastError()
+                        ));
+                    }
+                    if read == 0 {
+                        break;
+                    }
+                    if body.len() + read as usize > max_bytes {
+                        return Err(
+                            "La respuesta de GitHub es demasiado grande; no actualizo.".to_string()
+                        );
+                    }
+                    body.extend_from_slice(&buf[..read as usize]);
+                }
+                Ok(body)
+            })();
+            InternetCloseHandle(request);
+            result
+        })();
+        InternetCloseHandle(session);
+        result
+    }
+}
+
+fn check_latest_release() -> Result<Option<crate::update::ReleaseInfo>, String> {
+    let json = https_get(UPDATE_API_URL, 1024 * 1024)?;
+    let json = String::from_utf8_lossy(&json);
+    let current = crate::update::parse_version(crate::update::CURRENT_VERSION).unwrap_or((0, 0, 0));
+    crate::update::parse_latest_release(&json, current)
+}
+
+/// Baja el zip oficial, verifica su SHA-256 publicado y extrae
+/// solo el .exe. Si algo no cuadra, error y no se toca nada.
+fn download_update_exe(info: &crate::update::ReleaseInfo) -> Result<Vec<u8>, String> {
+    let sha_text = https_get(&info.sha_url, 4096)?;
+    let expected =
+        crate::update::parse_sha256_file(&String::from_utf8_lossy(&sha_text), &info.zip_name)?;
+    let zip = https_get(&info.zip_url, 32 * 1024 * 1024)?;
+    let actual = crate::update::sha256_hex(&zip);
+    if actual != expected {
+        return Err(
+            "El zip bajado no coincide con su SHA-256 publicado; no actualizo.".to_string(),
+        );
+    }
+    crate::update::extract_exe_from_zip(&zip)
+}
+
+fn spawn_update_check(hwnd: HWND, manual: bool, delay_secs: u64) {
+    std::thread::spawn(move || {
+        if delay_secs > 0 {
+            std::thread::sleep(std::time::Duration::from_secs(delay_secs));
+        }
+        let result = check_latest_release();
+        post_update_outcome(hwnd, UpdateOutcome::Checked(result, manual));
+    });
+}
+
+fn spawn_update_download(hwnd: HWND, info: crate::update::ReleaseInfo) {
+    std::thread::spawn(move || {
+        let result = download_update_exe(&info).map(|exe| (info, exe));
+        post_update_outcome(hwnd, UpdateOutcome::Downloaded(result));
+    });
+}
+
+/// Pide confirmación y arranca la descarga de la versión nueva.
+fn start_update_download(app: &mut App, info: crate::update::ReleaseInfo) {
+    if app.update_busy {
+        return;
+    }
+    let text = format!(
+        "Hay una versión nueva: {} (tienes v{}).\n\n¿Actualizo ahora? Solo bajo el zip oficial de GitHub, verifico su huella y reemplazo el programa. Tu mascota y tus datos se quedan como están.",
+        info.version_label(),
+        crate::update::CURRENT_VERSION
+    );
+    if !confirm_box(app.hwnd, &text) {
+        return;
+    }
+    app.update_busy = true;
+    app.say_force("Bajando la actualización…", 4.0);
+    spawn_update_download(app.hwnd, info);
+}
+
+/// Reemplaza el propio .exe por el nuevo ya verificado y se reabre.
+/// Windows deja renombrar el ejecutable en uso: el actual pasa a
+/// respaldo `.old`, el nuevo toma su nombre y se lanza con
+/// `--actualizado` (espera a que este proceso suelte el mutex y
+/// borra el respaldo al arrancar bien). Si algo falla antes de
+/// lanzar, se revierte y la instalación queda como estaba.
+fn apply_update(app: &mut App, info: &crate::update::ReleaseInfo, exe: &[u8]) {
+    let current = match std::env::current_exe() {
+        Ok(p) => p,
+        Err(_) => {
+            msg_box(
+                app.hwnd,
+                "No pude ubicar el programa para actualizarlo. Tu mascota sigue como estaba.",
+                true,
+            );
+            return;
+        }
+    };
+    let dir = current
+        .parent()
+        .map(|p| p.to_path_buf())
+        .unwrap_or_default();
+    let name = current
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| crate::update::EXE_NAME.to_string());
+    let new_path = dir.join(format!(".{name}.new"));
+    let old_path = dir.join(format!(".{name}.old"));
+    let fail = |app: &App, why: &str| {
+        msg_box(
+            app.hwnd,
+            &format!(
+                "No pude actualizar: {why}\nTu mascota sigue como estaba, con la v{}.",
+                crate::update::CURRENT_VERSION
+            ),
+            true,
+        );
+    };
+    if std::fs::write(&new_path, exe).is_err() {
+        fail(app, "no pude escribir el programa nuevo junto al actual (¿carpeta sin permiso de escritura?).");
+        return;
+    }
+    let _ = std::fs::remove_file(&old_path);
+    if std::fs::rename(&current, &old_path).is_err() {
+        let _ = std::fs::remove_file(&new_path);
+        fail(app, "no pude apartar el programa actual.");
+        return;
+    }
+    if std::fs::rename(&new_path, &current).is_err() {
+        let _ = std::fs::rename(&old_path, &current);
+        let _ = std::fs::remove_file(&new_path);
+        fail(app, "no pude poner el programa nuevo en su lugar.");
+        return;
+    }
+    match std::process::Command::new(&current)
+        .arg("--actualizado")
+        .spawn()
+    {
+        Ok(_) => {
+            app.say_force(
+                &format!("¡Listo! Me reabro en la {}…", info.version_label()),
+                3.0,
+            );
+            app.remember_pos();
+            unsafe { DestroyWindow(app.hwnd) };
+        }
+        Err(_) => {
+            // Revertir: fuera el nuevo, de vuelta el de siempre.
+            let _ = std::fs::rename(&current, &new_path);
+            let _ = std::fs::rename(&old_path, &current);
+            let _ = std::fs::remove_file(&new_path);
+            fail(app, "el programa nuevo no quiso abrir.");
+        }
+    }
+}
+
+/// Al arrancar tras actualizar bien, borra el respaldo `.old`.
+fn cleanup_update_backup() {
+    if let Ok(current) = std::env::current_exe() {
+        if let (Some(dir), Some(name)) = (current.parent(), current.file_name()) {
+            let old = dir.join(format!(".{}.old", name.to_string_lossy()));
+            let _ = std::fs::remove_file(old);
+        }
+    }
+}
+
+fn handle_update_outcome(app: &mut App) {
+    let outcome = UPDATE_RESULT.lock().ok().and_then(|mut slot| slot.take());
+    let Some(outcome) = outcome else { return };
+    match outcome {
+        UpdateOutcome::Checked(Ok(Some(info)), manual) => {
+            app.update_busy = false;
+            app.update_available = Some(info.clone());
+            if manual {
+                start_update_download(app, info);
+            } else {
+                app.say_force(
+                    &format!(
+                        "Hay versión nueva {}: clic derecho → Ajustes → Actualizar",
+                        info.version_label()
+                    ),
+                    6.0,
+                );
+            }
+        }
+        UpdateOutcome::Checked(Ok(None), manual) => {
+            app.update_busy = false;
+            app.update_available = None;
+            if manual {
+                app.say_force(
+                    &format!(
+                        "Ya tienes la última versión, v{}",
+                        crate::update::CURRENT_VERSION
+                    ),
+                    3.5,
+                );
+            }
+        }
+        UpdateOutcome::Checked(Err(e), manual) => {
+            app.update_busy = false;
+            // La revisión automática falla en silencio (sin conexión,
+            // GitHub caído): la mascota no molesta por eso.
+            if manual {
+                msg_box(
+                    app.hwnd,
+                    &format!("No pude revisar actualizaciones: {e}"),
+                    true,
+                );
+            }
+        }
+        UpdateOutcome::Downloaded(Ok((info, exe))) => {
+            app.update_busy = false;
+            apply_update(app, &info, &exe);
+        }
+        UpdateOutcome::Downloaded(Err(e)) => {
+            app.update_busy = false;
+            msg_box(
+                app.hwnd,
+                &format!("No pude actualizar: {e}\nTu mascota sigue como estaba."),
+                true,
+            );
+        }
+    }
+}
+
 // ------------------------------------------------------------------ menús
 fn show_menu(app: &mut App, x: i32, y: i32) {
     // Menú compacto en 4 grupos (doc 02, aprobado por Leoneel):
@@ -5417,6 +5786,23 @@ fn show_menu(app: &mut App, x: i32, y: i32) {
                 CMD_CLICKTHROUGH,
                 app.cfg.click_through,
                 "Atravesar clics",
+            );
+            add_to(g, MF_SEPARATOR, 0, "");
+            toggle(
+                g,
+                CMD_UPDATE_AUTO,
+                app.cfg.auto_update,
+                "Revisar actualizaciones solo",
+            );
+            let update_label = match &app.update_available {
+                Some(info) => format!("Actualizar a {}…", info.version_label()),
+                None => "Buscar actualización…".to_string(),
+            };
+            add_to(
+                g,
+                MF_STRING | if app.update_busy { MF_GRAYED } else { 0 },
+                CMD_UPDATE_CHECK,
+                &update_label,
             );
             add_to(g, MF_SEPARATOR, 0, "");
             add_to(g, MF_STRING, CMD_OPEN_FOLDER, "Carpeta de ajustes");
@@ -5844,6 +6230,29 @@ fn handle_command(app: &mut App, cmd: usize) {
                      usa el icono de la bandeja del sistema (junto al reloj).",
                     false,
                 );
+            }
+        }
+        CMD_UPDATE_AUTO => {
+            app.cfg.auto_update = !app.cfg.auto_update;
+            save_config(&app.cfg);
+            app.say_force(
+                if app.cfg.auto_update {
+                    "Reviso actualizaciones solo al abrir"
+                } else {
+                    "Ya no reviso actualizaciones solo"
+                },
+                3.0,
+            );
+        }
+        CMD_UPDATE_CHECK => {
+            if app.update_busy {
+                app.say_force("Ya estoy en eso, dame un momento…", 2.6);
+            } else if let Some(info) = app.update_available.clone() {
+                start_update_download(app, info);
+            } else {
+                app.update_busy = true;
+                app.say_force("Revisando si hay versión nueva…", 3.0);
+                spawn_update_check(app.hwnd, true, 0);
             }
         }
         CMD_EXIT => {
@@ -6339,6 +6748,12 @@ extern "system" fn wnd_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LRESU
                 }
                 0
             }
+            WM_UPDATE => {
+                if let Some(app) = app_from(hwnd) {
+                    handle_update_outcome(app);
+                }
+                0
+            }
             WM_TRAY => {
                 let event = (l & 0xFFFF) as u32;
                 if event == WM_RBUTTONUP || event == WM_LBUTTONUP {
@@ -6405,10 +6820,29 @@ extern "system" fn bubble_proc(hwnd: HWND, msg: u32, w: WPARAM, l: LPARAM) -> LR
 pub fn run() {
     unsafe {
         SetProcessDpiAwarenessContext(-4); // PER_MONITOR_AWARE_V2
+        let after_update = std::env::args().any(|a| a == "--actualizado");
         let mutex_name = wide("VirtualPetByRayas_Unico");
-        let _mutex = CreateMutexW(ptr::null_mut(), 0, mutex_name.as_ptr());
+        let mut _mutex = CreateMutexW(ptr::null_mut(), 0, mutex_name.as_ptr());
         if GetLastError() == ERROR_ALREADY_EXISTS {
-            return; // ya hay una mascota en el escritorio
+            if !after_update {
+                return; // ya hay una mascota en el escritorio
+            }
+            // Recién actualizado: el proceso anterior aún se está
+            // cerrando; esperar a que suelte el mutex (hasta ~10 s).
+            let mut acquired = false;
+            for _ in 0..100 {
+                CloseHandle(_mutex);
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                _mutex = CreateMutexW(ptr::null_mut(), 0, mutex_name.as_ptr());
+                if GetLastError() != ERROR_ALREADY_EXISTS {
+                    acquired = true;
+                    break;
+                }
+            }
+            if !acquired {
+                return;
+            }
+            cleanup_update_backup();
         }
 
         let instance = GetModuleHandleW(ptr::null());
@@ -6635,6 +7069,8 @@ pub fn run() {
             seasonal_failed: Vec::new(),
             profile,
             custom_themes,
+            update_available: None,
+            update_busy: false,
         });
         app.x = (work.right - app.cfg.size - 60) as f32;
         app.y = app.ground_y();
@@ -6662,7 +7098,15 @@ pub fn run() {
         ShowWindow(hwnd, SW_SHOW);
         // Saludo: temático si tocó temática, si no según la hora
         // y con el nombre del usuario.
-        if let Some(msg) = &seasonal_greeting {
+        if after_update {
+            (*app_ptr).say_force(
+                &format!(
+                    "¡Actualizada a la v{}! Tu mascota sigue igual",
+                    crate::update::CURRENT_VERSION
+                ),
+                5.0,
+            );
+        } else if let Some(msg) = &seasonal_greeting {
             (*app_ptr).say(msg, 5.0);
         } else {
             let g = greeting(&(*app_ptr).profile.user_name.clone());
@@ -6674,6 +7118,12 @@ pub fn run() {
         RegisterHotKey(hwnd, 2, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 0x48); // H
         RegisterHotKey(hwnd, 3, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 0x50); // P
         SetTimer(hwnd, 1, 33, 0);
+        // Revisión de actualización al abrir (v1.2.0), con calma para
+        // no pisar el saludo; si falla, en silencio.
+        if (*app_ptr).cfg.auto_update {
+            (*app_ptr).update_busy = true;
+            spawn_update_check(hwnd, false, 6);
+        }
 
         let mut msg = Msg::default();
         while GetMessageW(&mut msg, 0, 0, 0) > 0 {

@@ -85,10 +85,21 @@ el modo oscuro de Windows, con paleta crema/mezclilla/ámbar.
 
 Todo vive en `%APPDATA%\VirtualPetByRayas\` (config, `perfil.txt`,
 `prompt.txt`, `frases.txt`, tu plantilla y temáticas), una mascota por
-máquina. Programa 100% local: sin red, sin cuentas y sin telemetría; solo
-cuenta tus pulsaciones para animar el «escribir», nunca guarda qué tecla
-fue. Detalle en [PRIVACY.md](PRIVACY.md). Para empezar de cero, cierra el
-programa y borra esa carpeta.
+máquina. Sin cuentas y sin telemetría; solo cuenta tus pulsaciones
+para animar el «escribir», nunca guarda qué tecla fue. Detalle en
+[PRIVACY.md](PRIVACY.md). Para empezar de cero, cierra el programa y
+borra esa carpeta.
+
+## Actualizaciones
+
+Al abrir, el programa revisa en GitHub Releases si hay versión nueva
+y te avisa con su globito; también puedes buscarla en menú → Ajustes
+→ «Buscar actualización…». Si aceptas, baja solo el zip oficial,
+verifica su SHA-256 publicado, reemplaza solo el .exe y se reabre;
+tu mascota y tus datos no se tocan. La guía no viaja en el zip.
+Puedes apagar la revisión automática en Ajustes → «Revisar
+actualizaciones solo». Es la única conexión que hace el programa,
+sin enviar datos tuyos.
 
 ## Code signing policy
 

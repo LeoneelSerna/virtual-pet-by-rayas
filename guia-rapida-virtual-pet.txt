@@ -47,7 +47,9 @@ Ctrl + Alt + P : pausar / reanudar
 
 DÓNDE SE GUARDA TODO
 En %APPDATA%\VirtualPetByRayas\ (perfil, prompt.txt, frases.txt y tus
-plantillas). Todo es local: sin cuentas, sin red y sin telemetría.
+plantillas). Sin cuentas ni telemetría; solo revisa actualizaciones
+en GitHub al abrir (apagable en Ajustes) y baja el zip oficial si
+aceptas actualizar.
 El programa solo cuenta tus pulsaciones para animar el «escribir»;
 nunca guarda qué tecla fue.
 

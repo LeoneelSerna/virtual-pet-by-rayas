@@ -77,5 +77,13 @@ Las ventanas siguen el modo oscuro de Windows.
 ## Dónde se guarda todo
 
 En `%APPDATA%\VirtualPetByRayas\` (perfil, `prompt.txt`, `frases.txt` y tus
-plantillas). Todo local, sin cuentas ni red. Para empezar de cero, cierra el
+plantillas). Sin cuentas ni telemetría. Para empezar de cero, cierra el
 programa y borra esa carpeta.
+
+## Actualizaciones
+
+Al abrir revisa en GitHub si hay versión nueva y avisa con su globito;
+también en menú → Ajustes → «Buscar actualización…». Si aceptas, baja
+solo el zip oficial, verifica su huella y reemplaza solo el .exe; tu
+mascota y tus datos no se tocan. Puedes apagar la revisión automática
+en Ajustes → «Revisar actualizaciones solo».

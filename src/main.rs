@@ -5,6 +5,7 @@ mod alpha_fix;
 mod prompt;
 mod seasonal;
 mod ui_model;
+mod update;
 #[cfg(target_os = "windows")]
 mod win;
 

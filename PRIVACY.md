@@ -1,9 +1,12 @@
 # Privacidad
 
-Virtual Pet - By Rayas es un programa **100% local**:
+Virtual Pet - By Rayas es un programa **local**:
 
-- Sin red: no hace conexiones, no descarga nada y no manda datos a
-  ningún servidor.
+- Su única conexión es revisar si hay versión nueva en GitHub
+  Releases al abrir (se puede apagar en Ajustes → «Revisar
+  actualizaciones solo») y, solo si tú aceptas actualizar, bajar el
+  zip oficial de esa release. No manda datos tuyos: la petición solo
+  lleva el nombre y la versión del programa.
 - Sin cuentas y sin telemetría.
 - Todo lo que guarda vive en tu máquina, en
   `%APPDATA%\VirtualPetByRayas\` (perfil con tu nombre y el de tu

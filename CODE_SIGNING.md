@@ -32,7 +32,10 @@ para decir desde qué versión van firmados los binarios.
 
 ## Privacidad
 
-El programa es local: sin red, sin cuentas y sin telemetría. Detalle en
+El programa es local, sin cuentas y sin telemetría; su única conexión
+es revisar/bajar actualizaciones desde GitHub Releases si el usuario
+lo deja activado, verificando el SHA-256 publicado antes de
+reemplazar el .exe. Detalle en
 [PRIVACY.md](PRIVACY.md).
 
 ---

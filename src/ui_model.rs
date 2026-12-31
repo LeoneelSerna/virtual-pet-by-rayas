@@ -242,6 +242,7 @@ pub const MENU_GROUPS: &[(&str, &[&str])] = &[
             "soniditos",
             "arranque_windows",
             "atravesar_clics",
+            "actualizaciones",
             "carpeta_ajustes",
         ],
     ),
