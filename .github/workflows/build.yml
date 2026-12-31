@@ -39,7 +39,6 @@ jobs:
           $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
           New-Item -ItemType Directory -Force paquete | Out-Null
           Copy-Item "target/x86_64-pc-windows-msvc/release/virtual-pet-by-rayas.exe" "paquete/Virtual Pet - By Rayas.exe"
-          Copy-Item guia-virtual-pet.html, guia-rapida-virtual-pet.txt paquete/
           Compress-Archive -Path paquete/* -DestinationPath "Virtual-Pet-By-Rayas-v$version.zip" -Force
 
       - name: Subir artefacto

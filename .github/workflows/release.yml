@@ -91,7 +91,6 @@ jobs:
             Copy-Item "unsigned/Virtual Pet - By Rayas.exe" paquete/
             $firma = "sin firmar (ver CODE_SIGNING.md)"
           }
-          Copy-Item guia-virtual-pet.html, guia-rapida-virtual-pet.txt paquete/
           $zip = "Virtual-Pet-By-Rayas-v$env:VERSION.zip"
           Compress-Archive -Path paquete/* -DestinationPath $zip -Force
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
@@ -108,8 +107,9 @@ jobs:
             ${{ env.ZIP }}.sha256
           body: |
             Mascota de escritorio para Windows que creas tú. Baja el zip,
-            descomprímelo y abre `Virtual Pet - By Rayas.exe`; adentro van
-            la guía con capturas y la guía rápida.
+            descomprímelo y abre `Virtual Pet - By Rayas.exe`. El zip trae
+            solo el .exe; la guía con capturas vive en el repositorio
+            (docs/guia.md).
 
             Esta versión va ${{ env.FIRMA }}. Si Windows muestra el aviso
             de SmartScreen: «Más información» → «Ejecutar de todas formas».

@@ -11,9 +11,9 @@ subes, ves la vista previa animada y ¡nace tu mascota!
 ## Descargar
 
 Baja el zip de la última versión desde la sección **Releases** de este
-repositorio, descomprímelo y abre `Virtual Pet - By Rayas.exe`. Adentro
-van también la guía con capturas (`guia-virtual-pet.html`) y la guía
-rápida en texto.
+repositorio, descomprímelo y abre `Virtual Pet - By Rayas.exe`. El zip
+trae solo el .exe; la guía con capturas vive en este repositorio
+([docs/guia.md](docs/guia.md)).
 
 > **Aviso de Windows (mientras no haya firma):** el programa todavía no
 > lleva firma digital, así que la primera vez puede salir el aviso azul de

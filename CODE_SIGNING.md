@@ -18,9 +18,9 @@ para decir desde qué versión van firmados los binarios.
   repositorio por el flujo de release de GitHub Actions
   (`.github/workflows/release.yml`) a partir de una etiqueta `v*`.
 - Nunca se firman compilaciones locales ni binarios de terceros.
-- El zip de la release se arma después de firmar e incluye el `.exe`
-  firmado, la guía con capturas (`guia-virtual-pet.html`) y la guía
-  rápida (`guia-rapida-virtual-pet.txt`), con su SHA-256 publicado.
+- El zip de la release se arma después de firmar e incluye solo el
+  `.exe` firmado, con su SHA-256 publicado. La guía vive en el
+  repositorio, no viaja en el zip (decisión de Leoneel, 2026-12-30).
 
 ## Roles
 
