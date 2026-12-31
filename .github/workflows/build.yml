@@ -1,0 +1,50 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar Rust estable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      # Deja rc.exe (compilador de recursos: icono, manifest y
+      # VERSIONINFO) en el PATH para build.rs.
+      - name: Entorno MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Pruebas
+        run: cargo test --release --target x86_64-pc-windows-msvc
+
+      - name: Compilar release x64
+        run: cargo build --release --target x86_64-pc-windows-msvc
+
+      - name: Armar zip de prueba
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          New-Item -ItemType Directory -Force paquete | Out-Null
+          Copy-Item "target/x86_64-pc-windows-msvc/release/virtual-pet-by-rayas.exe" "paquete/Virtual Pet - By Rayas.exe"
+          Copy-Item guia-virtual-pet.html, guia-rapida-virtual-pet.txt paquete/
+          Compress-Archive -Path paquete/* -DestinationPath "Virtual-Pet-By-Rayas-v$version.zip" -Force
+
+      - name: Subir artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: Virtual-Pet-By-Rayas-windows-x64
+          path: Virtual-Pet-By-Rayas-v*.zip
+          if-no-files-found: error

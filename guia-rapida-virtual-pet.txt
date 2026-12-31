@@ -1,0 +1,60 @@
+VIRTUAL PET - BY RAYAS
+Guía rápida
+
+QUÉ ES
+Una mascota de escritorio para Windows que creas tú. No trae mascota
+por defecto: cada quien crea la suya en su máquina.
+
+ANTES DE ABRIRLO (AVISO DE WINDOWS)
+El programa no lleva firma digital, así que la primera vez Windows
+puede mostrar el aviso azul de SmartScreen («Windows protegió tu PC»).
+Es normal en programas repartidos así: pulsa «Más información» y luego
+«Ejecutar de todas formas» para abrirlo.
+
+PRIMER ARRANQUE
+1. Abre «Virtual Pet - By Rayas.exe».
+2. El asistente te pide tu nombre, el nombre de tu mascota y una
+   descripción breve de cómo la imaginas (qué es, colores, ropa,
+   accesorios). Puedes volver con el botón «Atrás» sin perder nada.
+3. El programa te genera un prompt listo para copiar (también queda
+   guardado como prompt.txt). Pégalo en tu generador de imágenes
+   favorito para crear tu plantilla: una hoja 8×8 (por ejemplo
+   2048×2048, fondo transparente) con idle, caminar, correr, trepar,
+   caer, dormir, caja y escribir.
+4. Sube tu plantilla. Antes de aceptarla ves las 8 filas animadas;
+   si te late, pulsa «¡Que nazca mi mascota!».
+5. Si cierras el programa a medias, guarda todo y retoma donde
+   quedaste. Sin plantilla no aparece ninguna mascota.
+
+MENÚ (CLIC DERECHO SOBRE LA MASCOTA)
+- Mascota: llamarla, esconderla, cambiar o copiar el prompt de la
+  plantilla base y rehacerla.
+- Estilos y temáticas: las 16 fechas del año, cada una con su prompt
+  según tu descripción; sube solo las que quieras y se ponen solas en
+  su fecha (2 días antes, el día y 1 después). También puedes crear
+  una temática personalizada.
+- Herramientas: Pomodoro, recordatorios, notas, agua, lanzador,
+  modo enfoque, juego y estadísticas.
+- Ajustes: tamaño, modo con el mouse, velocidad, dormir, frases,
+  soniditos, arranque con Windows y carpeta de ajustes.
+Abajo quedan Pausar/Reanudar y Salir. También funciona el clic
+derecho en el icono junto al reloj.
+
+ATAJOS
+Ctrl + Alt + R : llamar a la mascota junto al cursor
+Ctrl + Alt + H : esconder / mostrar
+Ctrl + Alt + P : pausar / reanudar
+
+DÓNDE SE GUARDA TODO
+En %APPDATA%\VirtualPetByRayas\ (perfil, prompt.txt, frases.txt y tus
+plantillas). Todo es local: sin cuentas, sin red y sin telemetría.
+El programa solo cuenta tus pulsaciones para animar el «escribir»;
+nunca guarda qué tecla fue.
+
+SI QUIERES EMPEZAR DE CERO
+Cierra el programa y borra esta carpeta:
+C:\Users\TU_USUARIO\AppData\Roaming\VirtualPetByRayas\
+Al abrirlo otra vez, arranca el asistente desde cero.
+Esto no toca tu Rayas original.
+
+- By Rayas

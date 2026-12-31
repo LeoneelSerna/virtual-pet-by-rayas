@@ -1,0 +1,40 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Binarios y paquetes de release (se publican en GitHub Releases, no en git)
+/dist/
+*.exe
+*.zip
+*.pdb
+*.res
+*.o
+
+# Datos de usuario: nunca se suben
+perfil.txt
+prompt.txt
+frases.txt
+config.txt
+plantilla-base.png
+/tematicas/
+/estilos/
+
+# Plantillas e imágenes personales sueltas (las capturas de la guía
+# viven en docs/capturas/ y sí van versionadas)
+*.rar
+
+# Secretos y entorno
+.env
+.env.*
+*.token
+*secret*
+*credential*
+*.pem
+*.key
+
+# Editores y sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

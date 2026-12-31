@@ -1,0 +1,116 @@
+name: Release
+
+# Publica una release por cada etiqueta v* (ej. v1.1.2).
+# La etiqueta debe coincidir con la versión de Cargo.toml.
+#
+# Firma SignPath Foundation (gratis para open source): el paso de firma
+# queda INERTE hasta que existan la organización y el token. Para
+# activarlo, ya aprobada la solicitud en https://signpath.org/apply :
+#   Settings -> Secrets and variables -> Actions
+#   Variables: SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG,
+#              SIGNPATH_POLICY_SLUG (release-signing),
+#              SIGNPATH_ARTIFACT_CONFIGURATION_SLUG
+#   Secreto:   SIGNPATH_API_TOKEN
+# Cada firma se aprueba a mano en SignPath (ver CODE_SIGNING.md).
+# Sin esas variables, la release sale sin firmar, como hasta hoy.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verificar que la etiqueta coincide con Cargo.toml
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ("v$version" -ne "${{ github.ref_name }}") {
+            throw "La etiqueta ${{ github.ref_name }} no coincide con Cargo.toml v$version"
+          }
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Instalar Rust estable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Entorno MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Pruebas
+        run: cargo test --release --target x86_64-pc-windows-msvc
+
+      - name: Compilar release x64
+        run: cargo build --release --target x86_64-pc-windows-msvc
+
+      - name: Preparar el .exe sin firmar
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force unsigned | Out-Null
+          Copy-Item "target/x86_64-pc-windows-msvc/release/virtual-pet-by-rayas.exe" "unsigned/Virtual Pet - By Rayas.exe"
+
+      - name: Subir artefacto para firmar
+        id: unsigned-artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-exe
+          path: unsigned/Virtual Pet - By Rayas.exe
+          if-no-files-found: error
+
+      # Inerte hasta configurar SignPath (variables + secreto arriba).
+      - name: Firmar con SignPath Foundation
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.unsigned-artifact.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+
+      - name: Armar zip de la release
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force paquete | Out-Null
+          if (Test-Path "signed/Virtual Pet - By Rayas.exe") {
+            Copy-Item "signed/Virtual Pet - By Rayas.exe" paquete/
+            $firma = "firmado con SignPath Foundation"
+          } else {
+            Copy-Item "unsigned/Virtual Pet - By Rayas.exe" paquete/
+            $firma = "sin firmar (ver CODE_SIGNING.md)"
+          }
+          Copy-Item guia-virtual-pet.html, guia-rapida-virtual-pet.txt paquete/
+          $zip = "Virtual-Pet-By-Rayas-v$env:VERSION.zip"
+          Compress-Archive -Path paquete/* -DestinationPath $zip -Force
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zip" | Out-File -Encoding ascii "$zip.sha256"
+          "ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "FIRMA=$firma" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Publicar release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Virtual Pet - By Rayas v${{ env.VERSION }}
+          files: |
+            ${{ env.ZIP }}
+            ${{ env.ZIP }}.sha256
+          body: |
+            Mascota de escritorio para Windows que creas tú. Baja el zip,
+            descomprímelo y abre `Virtual Pet - By Rayas.exe`; adentro van
+            la guía con capturas y la guía rápida.
+
+            Esta versión va ${{ env.FIRMA }}. Si Windows muestra el aviso
+            de SmartScreen: «Más información» → «Ejecutar de todas formas».
+            Política de firma: CODE_SIGNING.md. Privacidad: PRIVACY.md.

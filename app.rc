@@ -1,0 +1,36 @@
+1 ICON "assets/rayas.ico"
+1 24 "app.manifest"
+
+1 VERSIONINFO
+ FILEVERSION 1,1,2,0
+ PRODUCTVERSION 1,1,2,0
+ FILEFLAGSMASK 0x3fL
+#ifdef _DEBUG
+ FILEFLAGS 0x1L
+#else
+ FILEFLAGS 0x0L
+#endif
+ FILEOS 0x40004L
+ FILETYPE 0x1L
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "0c0a04b0"
+        BEGIN
+            VALUE "CompanyName", "By Rayas"
+            VALUE "FileDescription", "Virtual Pet - By Rayas: mascota de escritorio para Windows"
+            VALUE "FileVersion", "1.1.2.0"
+            VALUE "InternalName", "Virtual Pet - By Rayas"
+            VALUE "LegalCopyright", "Virtual Pet - By Rayas"
+            VALUE "OriginalFilename", "Virtual Pet - By Rayas.exe"
+            VALUE "ProductName", "Virtual Pet - By Rayas"
+            VALUE "ProductVersion", "1.1.2.0"
+            VALUE "Comments", "Mascota de escritorio local que el usuario crea con su propia plantilla. Sin red, sin telemetria y sin cuentas; los datos viven en la carpeta del usuario."
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0c0a, 1200
+    END
+END
